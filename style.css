@@ -1,0 +1,88 @@
+:root {
+  --bg-page: #f7f4ee;
+  --brand-green: #1d6a45;
+  --brand-green-dark: #155234;
+  --brand-amber: #c97a16;
+  --text-main: #1f2937;
+}
+
+body {
+  font-family: "Segoe UI", Tahoma, Arial, "Noto Sans Arabic", sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-card {
+  background-color: rgba(255, 255, 255, 0.91);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.tab-btn.active {
+  background-color: var(--brand-green);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(29, 106, 69, 0.25);
+}
+
+.mobile-nav-btn.active {
+  color: var(--brand-green);
+  font-weight: 700;
+}
+.mobile-nav-btn.active .nav-icon-wrap {
+  background-color: rgba(29, 106, 69, 0.12);
+}
+
+.egg-input {
+  width: 100%;
+  min-width: 72px;
+  padding: 0.5rem 0.5rem;
+  border-radius: 0.625rem;
+  border: 1px solid #d6cfc2;
+  background-color: rgba(255, 253, 249, 0.96);
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.egg-input:focus {
+  outline: none;
+  border-color: var(--brand-green);
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(29, 106, 69, 0.16);
+}
+.egg-input:disabled {
+  background-color: #f3f4f6;
+  color: #6b7280;
+  cursor: not-allowed;
+  border-color: #e5e7eb;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.toast-anim {
+  animation: slideUp 0.2s ease-out;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #ffffff !important; }
+  .glass-card { background: #ffffff !important; backdrop-filter: none !important; }
+  .print-card { box-shadow: none !important; border: 1px solid #ccc !important; }
+  input { border: none !important; background: transparent !important; }
+}

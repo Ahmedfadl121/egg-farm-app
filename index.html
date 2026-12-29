@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سجل إنتاج البيض للمزارع</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="min-h-screen flex flex-col relative overflow-x-hidden">
+
+  <!-- Chicken Farm Background Layer -->
+  <div class="fixed inset-0 z-0 pointer-events-none select-none no-print" aria-hidden="true">
+    <img
+      src="images/chicken-bg.jpg"
+      alt=""
+      class="w-full h-full object-cover object-center opacity-55"
+    />
+    <div class="absolute inset-0 bg-gradient-to-b from-[#f7f4ee]/45 via-[#f7f4ee]/35 to-[#f7f4ee]/65"></div>
+  </div>
+
+  <!-- Subscription Lock Screen (Shown when expired or manually locked) -->
+  <div id="lockScreen" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#1a1f1c]/70 backdrop-blur-md no-print">
+    <div class="bg-white/95 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#e6dfd3] text-center space-y-4">
+      <div class="w-16 h-16 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+        <i data-lucide="lock" class="w-8 h-8"></i>
+      </div>
+      <div>
+        <h2 class="text-xl font-bold text-gray-900">التطبيق مغلق حالياً</h2>
+        <p id="lockReasonText" class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+          انتهت صلاحية الاشتراك أو لم يتم السداد. يرجى تجديد الاشتراك لإعادة فتح التطبيق.
+        </p>
+      </div>
+      <div class="bg-[#faf6ee] border border-[#e6dfd3] rounded-2xl p-3.5 text-sm">
+        <p class="text-xs font-semibold text-gray-500 mb-1">حالة الاشتراك</p>
+        <p id="lockExpiryText" class="font-bold text-red-600 tabular-nums">—</p>
+        <p id="lockContactDisplay" class="text-xs text-gray-700 mt-2 font-medium"></p>
+      </div>
+      <button
+        type="button"
+        id="lockAdminUnlockBtn"
+        class="w-full flex items-center justify-center gap-2 bg-[#1d6a45] hover:bg-[#155234] text-white font-bold py-3 rounded-xl text-sm transition cursor-pointer shadow-sm"
+      >
+        <i data-lucide="key-round" class="w-4 h-4"></i>
+        <span>دخول المالك لتجديد الاشتراك أو الفتح</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-[#1d6a45]/95 backdrop-blur-sm text-white shadow-sm sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+          <i data-lucide="egg" class="w-5 h-5 sm:w-6 sm:h-6 text-[#f6c453]"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-bold leading-tight">سجل إنتاج البيض للمزارع</h1>
+          <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+            <span id="headerSubBadge" class="text-[10px] sm:text-[11px] bg-white/15 px-2 py-0.5 rounded-full font-semibold tabular-nums">نشط</span>
+            <span id="headerRoleBadge" class="text-[10px] sm:text-[11px] bg-[#f6c453]/25 text-[#ffe8a3] px-2 py-0.5 rounded-full font-semibold hidden">المالك نشط</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex items-center bg-white/15 rounded-lg px-2 py-1">
+          <input
+            type="date"
+            id="datePicker"
+            class="bg-transparent text-white text-xs sm:text-sm font-medium focus:outline-none cursor-pointer [color-scheme:dark]"
+            aria-label="تاريخ التسجيل"
+          />
+        </div>
+        <button
+          id="exportCsvBtn"
+          type="button"
+          class="flex items-center gap-1 bg-white text-[#1d6a45] hover:bg-emerald-50 text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-1.5 rounded-lg transition cursor-pointer"
+          title="تصدير Excel"
+        >
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">تصدير Excel</span>
+        </button>
+        <button
+          id="printBtn"
+          type="button"
+          class="hidden sm:flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-sm font-medium px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+          title="طباعة التقرير"
+        >
+          <i data-lucide="printer" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="relative z-10 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-24 md:pb-8 flex-1 space-y-4 sm:space-y-5">
+
+    <!-- Read-only Banner for Non-Owner -->
+    <div id="readOnlyBanner" class="hidden glass-card border border-amber-300 bg-amber-50/90 text-amber-900 rounded-2xl px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2 no-print">
+      <div class="flex items-center gap-2 font-semibold">
+        <i data-lucide="shield-alert" class="w-4 h-4 text-amber-700 shrink-0"></i>
+        <span>وضع المشاهد فقط — التعديل والتحكم متاح للمالك فقط برمز الدخول.</span>
+      </div>
+      <button type="button" id="bannerUnlockBtn" class="shrink-0 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg cursor-pointer">
+        دخول المالك
+      </button>
+    </div>
+
+    <!-- Desktop Navigation Tabs -->
+    <div class="hidden md:flex flex-wrap items-center justify-between gap-3 no-print">
+      <nav class="flex flex-wrap gap-1.5 glass-card border border-[#e6dfd3] p-1.5 rounded-xl" role="tablist">
+        <button type="button" data-tab="daily" class="tab-btn active flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          <span>التسجيل اليومي</span>
+        </button>
+        <button type="button" data-tab="analytics" class="tab-btn text-gray-700 hover:bg-white/80 flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>التقارير والرسوم</span>
+        </button>
+        <button type="button" data-tab="history" class="tab-btn text-gray-700 hover:bg-white/80 flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer">
+          <i data-lucide="history" class="w-4 h-4"></i>
+          <span>السجل السابق</span>
+        </button>
+        <button type="button" data-tab="barns" class="tab-btn text-gray-700 hover:bg-white/80 flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer">
+          <i data-lucide="warehouse" class="w-4 h-4"></i>
+          <span>إدارة العنابر</span>
+        </button>
+        <button type="button" data-tab="admin" class="tab-btn text-gray-700 hover:bg-white/80 flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold transition cursor-pointer">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span>الاشتراك والتحكم</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2 text-xs text-gray-700 glass-card border border-[#e6dfd3] px-3 py-2 rounded-xl font-medium">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>الحفظ تلقائي داخل الهاتف</span>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <section id="kpiSection" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl p-3 sm:p-4 shadow-sm print-card">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] sm:text-xs font-semibold text-gray-600">إجمالي الإنتاج اليوم</span>
+          <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-50 text-[#1d6a45] flex items-center justify-center">
+            <i data-lucide="layers" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </span>
+        </div>
+        <div id="kpiTotalEggs" class="text-xl sm:text-2xl font-bold text-gray-900 tabular-nums">0</div>
+        <div id="kpiTotalTrays" class="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 tabular-nums">0 طبق (30 بيضة)</div>
+      </div>
+
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl p-3 sm:p-4 shadow-sm print-card">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] sm:text-xs font-semibold text-gray-600">نسبة الإنتاج الكلية</span>
+          <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-50 text-[#c97a16] flex items-center justify-center">
+            <i data-lucide="percent" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </span>
+        </div>
+        <div id="kpiProdRate" class="text-xl sm:text-2xl font-bold text-[#1d6a45] tabular-nums">0.0%</div>
+        <div id="kpiRateNote" class="text-[10px] sm:text-[11px] text-gray-500 mt-0.5">متوسط جميع العنابر</div>
+      </div>
+
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl p-3 sm:p-4 shadow-sm print-card">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] sm:text-xs font-semibold text-gray-600">إجمالي الفراخ</span>
+          <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+            <i data-lucide="bird" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </span>
+        </div>
+        <div id="kpiTotalBirds" class="text-xl sm:text-2xl font-bold text-gray-900 tabular-nums">0</div>
+        <div id="kpiBarnCount" class="text-[10px] sm:text-[11px] text-gray-500 mt-0.5">0 عنبر مسجل</div>
+      </div>
+
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl p-3 sm:p-4 shadow-sm print-card">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] sm:text-xs font-semibold text-gray-600">البيض الصالح</span>
+          <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-green-50 text-green-700 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </span>
+        </div>
+        <div id="kpiGoodEggs" class="text-xl sm:text-2xl font-bold text-green-700 tabular-nums">0</div>
+        <div id="kpiGoodPct" class="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 tabular-nums">0.0% من الإجمالي</div>
+      </div>
+
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl p-3 sm:p-4 shadow-sm print-card col-span-2 md:col-span-1">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] sm:text-xs font-semibold text-gray-600">البيض المعدم</span>
+          <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          </span>
+        </div>
+        <div id="kpiWasteEggs" class="text-xl sm:text-2xl font-bold text-red-600 tabular-nums">0</div>
+        <div id="kpiWastePct" class="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 tabular-nums">0.0% من الإجمالي</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: DAILY ENTRY -->
+    <section id="tab-daily" class="space-y-4">
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl shadow-sm overflow-hidden print-card">
+        <!-- Toolbar -->
+        <div class="p-3 sm:p-4 border-b border-[#ece6da] flex flex-wrap items-center justify-between gap-2.5 no-print">
+          <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <h2 class="text-sm sm:text-base font-bold text-gray-900">
+              تسجيل يوم <span id="selectedDateLabel" class="text-[#1d6a45]"></span>
+            </h2>
+            <div class="relative flex-1 sm:flex-none min-w-[140px]">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+              <input
+                type="text"
+                id="barnSearchInput"
+                placeholder="بحث عن عنبر..."
+                class="pr-9 pl-3 py-1.5 text-sm border border-[#d6cfc2] rounded-lg bg-white/95 focus:outline-none focus:border-[#1d6a45] w-full sm:w-48"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto">
+            <button
+              type="button"
+              id="quickAddBarnBtn"
+              class="flex-1 sm:flex-none flex items-center justify-center gap-1 bg-[#1d6a45] hover:bg-[#155234] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>إضافة عنبر</span>
+            </button>
+            <button
+              type="button"
+              id="bulkAddOpenBtn"
+              class="flex-1 sm:flex-none flex items-center justify-center gap-1 bg-[#f3ede2] hover:bg-[#e7dfd1] disabled:opacity-50 disabled:cursor-not-allowed text-gray-800 text-xs sm:text-sm font-semibold px-3 py-2 rounded-lg transition cursor-pointer"
+            >
+              <i data-lucide="copy-plus" class="w-4 h-4"></i>
+              <span>إضافة عدة عنابر</span>
+            </button>
+            <button
+              type="button"
+              id="clearDayBtn"
+              class="flex items-center justify-center gap-1 bg-red-50 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed text-red-700 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-2 rounded-lg transition cursor-pointer"
+              title="تصفير أرقام هذا اليوم فقط"
+            >
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">تصفير اليوم</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Card View (< md) -->
+        <div id="dailyMobileCards" class="md:hidden p-3 space-y-3"></div>
+
+        <!-- Desktop Table View (>= md) -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm text-right border-collapse">
+            <thead>
+              <tr class="bg-[#f4efe6]/90 text-gray-700 text-xs font-bold border-b border-[#e6dfd3]">
+                <th class="py-3 px-3 sticky right-0 bg-[#f4efe6] z-10 min-w-[140px]">العنبر</th>
+                <th class="py-3 px-2 text-center min-w-[96px]">عدد الفراخ</th>
+                <th class="py-3 px-2 text-center min-w-[84px] text-green-800">صالح</th>
+                <th class="py-3 px-2 text-center min-w-[84px] text-amber-800">متسخ</th>
+                <th class="py-3 px-2 text-center min-w-[84px] text-sky-800">فرز</th>
+                <th class="py-3 px-2 text-center min-w-[84px] text-purple-800">دبل</th>
+                <th class="py-3 px-2 text-center min-w-[84px] text-red-700">معدم</th>
+                <th class="py-3 px-3 text-center min-w-[100px] bg-emerald-50/70 text-[#1d6a45]">المجموع الكلي</th>
+                <th class="py-3 px-3 text-center min-w-[96px] bg-amber-50/70 text-[#9c5a09]">النسبة المئوية</th>
+                <th class="py-3 px-2 text-center w-12 no-print">حذف</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody" class="divide-y divide-[#efeae0]"></tbody>
+            <tfoot>
+              <tr class="bg-[#1d6a45]/10 font-bold text-gray-900 border-t-2 border-[#1d6a45]/30">
+                <td class="py-3.5 px-3 sticky right-0 bg-[#eef5f0] z-10">الإجمالي الكلي للمزرعة</td>
+                <td id="footBirds" class="py-3.5 px-2 text-center tabular-nums">0</td>
+                <td id="footGood" class="py-3.5 px-2 text-center text-green-800 tabular-nums">0</td>
+                <td id="footDirty" class="py-3.5 px-2 text-center text-amber-800 tabular-nums">0</td>
+                <td id="footGrade" class="py-3.5 px-2 text-center text-sky-800 tabular-nums">0</td>
+                <td id="footDouble" class="py-3.5 px-2 text-center text-purple-800 tabular-nums">0</td>
+                <td id="footWaste" class="py-3.5 px-2 text-center text-red-700 tabular-nums">0</td>
+                <td id="footTotal" class="py-3.5 px-3 text-center text-[#1d6a45] text-base tabular-nums bg-emerald-50/90">0</td>
+                <td id="footRate" class="py-3.5 px-3 text-center text-base tabular-nums bg-amber-50/90">0.0%</td>
+                <td class="no-print"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Mobile Grand Total Summary -->
+        <div class="md:hidden bg-[#1d6a45]/10 border-t-2 border-[#1d6a45]/25 px-4 py-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-gray-700">الإجمالي الكلي للمزرعة</div>
+            <div id="mobileFootTrays" class="text-[11px] text-gray-600 tabular-nums">0 طبق</div>
+          </div>
+          <div class="text-left">
+            <div id="mobileFootTotal" class="text-lg font-bold text-[#1d6a45] tabular-nums">0 بيضة</div>
+            <div id="mobileFootRate" class="text-xs font-bold tabular-nums">0.0%</div>
+          </div>
+        </div>
+
+        <!-- Footer Legend -->
+        <div class="px-4 py-3 bg-[#faf8f4]/90 border-t border-[#ece6da] flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ممتاز (80%+)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> متوسط (60–79%)</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> منخفض (&lt;60%)</span>
+          </div>
+          <div id="footTraysSummary" class="font-semibold text-gray-700 tabular-nums">
+            إجمالي الأطباق: 0 طبق و 0 بيضة
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Category Breakdown Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        <div class="glass-card border border-green-200/80 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-semibold text-green-700">نسبة الصالح</p>
+            <p id="cardGoodShare" class="text-lg font-bold text-gray-900 tabular-nums">0.0%</p>
+          </div>
+          <span id="cardGoodTrays" class="text-[11px] text-gray-600 bg-green-50 px-2 py-1 rounded-md tabular-nums">0 طبق</span>
+        </div>
+        <div class="glass-card border border-amber-200/80 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-semibold text-amber-700">نسبة المتسخ</p>
+            <p id="cardDirtyShare" class="text-lg font-bold text-gray-900 tabular-nums">0.0%</p>
+          </div>
+          <span id="cardDirtyCount" class="text-[11px] text-gray-600 bg-amber-50 px-2 py-1 rounded-md tabular-nums">0</span>
+        </div>
+        <div class="glass-card border border-sky-200/80 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-semibold text-sky-700">نسبة الفرز</p>
+            <p id="cardGradeShare" class="text-lg font-bold text-gray-900 tabular-nums">0.0%</p>
+          </div>
+          <span id="cardGradeCount" class="text-[11px] text-gray-600 bg-sky-50 px-2 py-1 rounded-md tabular-nums">0</span>
+        </div>
+        <div class="glass-card border border-purple-200/80 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-semibold text-purple-700">نسبة الدبل</p>
+            <p id="cardDoubleShare" class="text-lg font-bold text-gray-900 tabular-nums">0.0%</p>
+          </div>
+          <span id="cardDoubleCount" class="text-[11px] text-gray-600 bg-purple-50 px-2 py-1 rounded-md tabular-nums">0</span>
+        </div>
+        <div class="glass-card border border-red-200/80 rounded-xl p-3 flex items-center justify-between col-span-2 sm:col-span-1">
+          <div>
+            <p class="text-[11px] font-semibold text-red-700">نسبة المعدم</p>
+            <p id="cardWasteShare" class="text-lg font-bold text-gray-900 tabular-nums">0.0%</p>
+          </div>
+          <span id="cardWasteCount" class="text-[11px] text-gray-600 bg-red-50 px-2 py-1 rounded-md tabular-nums">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ANALYTICS -->
+    <section id="tab-analytics" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 glass-card border border-[#e6dfd3] rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-gray-900">مقارنة نسبة الإنتاج لكل عنبر (%)</h2>
+            <span id="analyticsDateTag" class="text-xs bg-[#f3ede2] text-gray-700 px-2.5 py-1 rounded-lg font-semibold"></span>
+          </div>
+          <div class="relative h-72">
+            <canvas id="barChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card border border-[#e6dfd3] rounded-2xl p-4 shadow-sm">
+          <h2 class="text-base font-bold text-gray-900 mb-3">توزيع أنواع البيض</h2>
+          <div class="relative h-72">
+            <canvas id="doughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#ece6da]">
+          <h2 class="text-base font-bold text-gray-900">ترتيب العنابر حسب نسبة الإنتاج</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-[#f4efe6]/90 text-gray-700 text-xs font-bold border-b border-[#e6dfd3]">
+              <tr>
+                <th class="py-2.5 px-3 w-12 text-center">#</th>
+                <th class="py-2.5 px-3">العنبر</th>
+                <th class="py-2.5 px-3 text-center">عدد الفراخ</th>
+                <th class="py-2.5 px-3 text-center">إجمالي البيض</th>
+                <th class="py-2.5 px-3 text-center">الصالح</th>
+                <th class="py-2.5 px-3 text-center">المعدم (%)</th>
+                <th class="py-2.5 px-3 text-center">نسبة الإنتاج</th>
+              </tr>
+            </thead>
+            <tbody id="rankingTableBody" class="divide-y divide-[#efeae0]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORY -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#ece6da]">
+          <h2 class="text-base font-bold text-gray-900">سجل الأيام السابقة</h2>
+          <p class="text-xs text-gray-500 mt-0.5">اضغط على "فتح" للانتقال لأي يوم سابق ومراجعة أرقامه</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="bg-[#f4efe6]/90 text-gray-700 text-xs font-bold border-b border-[#e6dfd3]">
+              <tr>
+                <th class="py-3 px-3">التاريخ</th>
+                <th class="py-3 px-2 text-center">الفراخ</th>
+                <th class="py-3 px-2 text-center text-green-800">صالح</th>
+                <th class="py-3 px-2 text-center text-amber-800">متسخ</th>
+                <th class="py-3 px-2 text-center text-sky-800">فرز</th>
+                <th class="py-3 px-2 text-center text-purple-800">دبل</th>
+                <th class="py-3 px-2 text-center text-red-700">معدم</th>
+                <th class="py-3 px-3 text-center text-[#1d6a45]">الإجمالي</th>
+                <th class="py-3 px-3 text-center">النسبة</th>
+                <th class="py-3 px-3 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-[#efeae0]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MANAGE BARNS -->
+    <section id="tab-barns" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="glass-card border border-[#e6dfd3] rounded-2xl p-5 shadow-sm">
+          <h2 class="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-5 h-5 text-[#1d6a45]"></i>
+            <span>إضافة عنبر واحد</span>
+          </h2>
+          <form id="addBarnForm" class="space-y-3">
+            <div>
+              <label for="newBarnName" class="block text-xs font-semibold text-gray-700 mb-1">اسم العنبر</label>
+              <input id="newBarnName" type="text" required placeholder="مثال: عنبر 5" class="w-full px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+            </div>
+            <div>
+              <label for="newBarnBirds" class="block text-xs font-semibold text-gray-700 mb-1">عدد الفراخ الافتراضي</label>
+              <input id="newBarnBirds" type="number" min="0" inputmode="numeric" required placeholder="مثال: 5000" class="w-full px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+            </div>
+            <button type="submit" id="addBarnSubmitBtn" class="w-full bg-[#1d6a45] hover:bg-[#155234] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">
+              إضافة العنبر
+            </button>
+          </form>
+        </div>
+
+        <div class="glass-card border border-[#e6dfd3] rounded-2xl p-5 shadow-sm">
+          <h2 class="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+            <i data-lucide="copy-plus" class="w-5 h-5 text-[#c97a16]"></i>
+            <span>إضافة عدة عنابر دفعة واحدة</span>
+          </h2>
+          <form id="bulkBarnForm" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="bulkPrefix" class="block text-xs font-semibold text-gray-700 mb-1">بداية الاسم</label>
+                <input id="bulkPrefix" type="text" value="عنبر" class="w-full px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+              </div>
+              <div>
+                <label for="bulkCount" class="block text-xs font-semibold text-gray-700 mb-1">عدد العنابر</label>
+                <input id="bulkCount" type="number" min="1" max="100" inputmode="numeric" value="5" required class="w-full px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+              </div>
+            </div>
+            <div>
+              <label for="bulkBirds" class="block text-xs font-semibold text-gray-700 mb-1">عدد الفراخ لكل عنبر</label>
+              <input id="bulkBirds" type="number" min="0" inputmode="numeric" value="5000" required class="w-full px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+            </div>
+            <button type="submit" id="bulkBarnSubmitBtn" class="w-full bg-[#c97a16] hover:bg-[#ad6711] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer">
+              إنشاء العنابر الآن
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="glass-card border border-[#e6dfd3] rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#ece6da] flex items-center justify-between">
+          <h2 class="text-base font-bold text-gray-900">قائمة العنابر المسجلة</h2>
+          <span id="manageBarnCountBadge" class="text-xs font-bold bg-emerald-50 text-[#1d6a45] px-2.5 py-1 rounded-full">0 عنبر</span>
+        </div>
+        <div id="manageBarnsList" class="divide-y divide-[#efeae0]"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SUBSCRIPTION & OWNER CONTROL -->
+    <section id="tab-admin" class="hidden space-y-4">
+      <!-- Locked Admin Login View -->
+      <div id="adminLoginCard" class="glass-card border border-[#e6dfd3] rounded-3xl p-6 max-w-md mx-auto shadow-sm text-center space-y-4">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-[#1d6a45] flex items-center justify-center mx-auto">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-gray-900">لوحة تحكم المالك والاشتراك</h2>
+          <p class="text-xs text-gray-600 mt-1">هذه اللوحة محمية برمز سري بحيث يتحكم شخص واحد فقط في التطبيق وتجديد الاشتراك أو إغلاقه.</p>
+        </div>
+        <form id="adminPinForm" class="space-y-3">
+          <input
+            type="password"
+            id="adminPinInput"
+            inputmode="numeric"
+            placeholder="أدخل رمز المالك (PIN)"
+            class="w-full text-center tracking-widest text-lg font-bold px-4 py-3 border border-[#d6cfc2] rounded-xl bg-white focus:outline-none focus:border-[#1d6a45]"
+            required
+          />
+          <p class="text-[11px] text-gray-500">الرمز الافتراضي للتجربة: <span class="font-bold text-gray-800">1234</span> (يمكنك تغييره بعد الدخول)</p>
+          <button type="submit" class="w-full bg-[#1d6a45] hover:bg-[#155234] text-white font-bold py-3 rounded-xl text-sm transition cursor-pointer">
+            دخول المالك
+          </button>
+        </form>
+      </div>
+
+      <!-- Unlocked Admin Dashboard -->
+      <div id="adminDashboard" class="hidden space-y-4">
+        <div class="glass-card border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-100 text-[#1d6a45] flex items-center justify-center">
+              <i data-lucide="crown" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-gray-900">وضع المالك (التحكم الكامل)</h2>
+              <p id="adminSubStatusLine" class="text-xs text-emerald-700 font-semibold"></p>
+            </div>
+          </div>
+          <button type="button" id="adminLogoutBtn" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl cursor-pointer">
+            تسجيل خروج المالك
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Subscription Management -->
+          <div class="glass-card border border-[#e6dfd3] rounded-2xl p-5 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+              <i data-lucide="calendar-check" class="w-5 h-5 text-[#1d6a45]"></i>
+              <span>إدارة الاشتراك</span>
+            </h3>
+
+            <div>
+              <label for="subExpiryInput" class="block text-xs font-semibold text-gray-700 mb-1">تاريخ انتهاء الاشتراك</label>
+              <div class="flex gap-2">
+                <input type="date" id="subExpiryInput" class="flex-1 px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+                <button type="button" id="saveExpiryBtn" class="bg-[#1d6a45] hover:bg-[#155234] text-white text-xs font-bold px-4 rounded-xl cursor-pointer">حفظ</button>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-xs font-semibold text-gray-700 mb-2">تجديد سريع:</p>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-renew-days="7" class="bg-emerald-50 hover:bg-emerald-100 text-[#1d6a45] text-xs font-bold py-2 rounded-xl cursor-pointer">+ 7 أيام</button>
+                <button type="button" data-renew-days="30" class="bg-emerald-50 hover:bg-emerald-100 text-[#1d6a45] text-xs font-bold py-2 rounded-xl cursor-pointer">+ 30 يوم</button>
+                <button type="button" data-renew-days="365" class="bg-emerald-50 hover:bg-emerald-100 text-[#1d6a45] text-xs font-bold py-2 rounded-xl cursor-pointer">+ سنة</button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-[#ece6da] flex flex-wrap gap-2">
+              <button type="button" id="toggleLockAppBtn" class="flex-1 bg-red-600 hover:bg-red-700 text-white text-sm font-bold py-2.5 rounded-xl cursor-pointer flex items-center justify-center gap-1.5">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+                <span>قفل التطبيق لعدم السداد</span>
+              </button>
+              <button type="button" id="previewLockBtn" class="bg-[#f3ede2] hover:bg-[#e7dfd1] text-gray-800 text-xs font-bold px-3.5 py-2.5 rounded-xl cursor-pointer">
+                معاينة القفل
+              </button>
+            </div>
+          </div>
+
+          <!-- Single-Owner Permissions & Settings -->
+          <div class="glass-card border border-[#e6dfd3] rounded-2xl p-5 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+              <i data-lucide="user-cog" class="w-5 h-5 text-[#c97a16]"></i>
+              <span>صلاحيات التحكم والرمز السري</span>
+            </h3>
+
+            <label class="flex items-start gap-3 p-3 rounded-xl bg-[#faf7f0] border border-[#e6dfd3] cursor-pointer">
+              <input type="checkbox" id="readOnlyToggle" class="mt-1 w-5 h-5 accent-[#1d6a45] rounded cursor-pointer" />
+              <div>
+                <p class="text-sm font-bold text-gray-900">منع التعديل لغير المالك (وضع مشاهد فقط)</p>
+                <p class="text-xs text-gray-600 mt-0.5">عند تفعيل هذا الخيار وخروجك من وضع المالك، يستطيع أي شخص آخر المشاهدة فقط دون تعديل الأرقام أو حذف العنابر.</p>
+              </div>
+            </label>
+
+            <div>
+              <label for="lockContactInput" class="block text-xs font-semibold text-gray-700 mb-1">رسالة / رقم التواصل على شاشة القفل</label>
+              <div class="flex gap-2">
+                <input type="text" id="lockContactInput" placeholder="مثال: للتجديد اتصل على 010xxxxxxxx" class="flex-1 px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" />
+                <button type="button" id="saveContactBtn" class="bg-[#c97a16] hover:bg-[#ad6711] text-white text-xs font-bold px-4 rounded-xl cursor-pointer">حفظ</button>
+              </div>
+            </div>
+
+            <form id="changePinForm" class="pt-2 border-t border-[#ece6da] space-y-2">
+              <label for="newPinInput" class="block text-xs font-semibold text-gray-700">تغيير رمز المالك (PIN)</label>
+              <div class="flex gap-2">
+                <input type="password" id="newPinInput" inputmode="numeric" minlength="4" placeholder="رمز جديد (4 أرقام على الأقل)" class="flex-1 px-3 py-2.5 border border-[#d6cfc2] rounded-xl text-sm bg-white focus:outline-none focus:border-[#1d6a45]" required />
+                <button type="submit" class="bg-gray-900 hover:bg-black text-white text-xs font-bold px-4 rounded-xl cursor-pointer">تغيير</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#e6dfd3] px-1 py-1.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] no-print" aria-label="التنقل السريع">
+    <div class="grid grid-cols-5 gap-0.5 text-[10px]">
+      <button type="button" data-tab="daily" class="mobile-nav-btn active flex flex-col items-center gap-0.5 py-1 text-gray-600 cursor-pointer">
+        <span class="nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center"><i data-lucide="clipboard-list" class="w-4 h-4"></i></span>
+        <span>التسجيل</span>
+      </button>
+      <button type="button" data-tab="analytics" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-gray-600 cursor-pointer">
+        <span class="nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center"><i data-lucide="bar-chart-3" class="w-4 h-4"></i></span>
+        <span>التقارير</span>
+      </button>
+      <button type="button" data-tab="history" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-gray-600 cursor-pointer">
+        <span class="nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center"><i data-lucide="history" class="w-4 h-4"></i></span>
+        <span>السجل</span>
+      </button>
+      <button type="button" data-tab="barns" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-gray-600 cursor-pointer">
+        <span class="nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center"><i data-lucide="warehouse" class="w-4 h-4"></i></span>
+        <span>العنابر</span>
+      </button>
+      <button type="button" data-tab="admin" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-gray-600 cursor-pointer">
+        <span class="nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center"><i data-lucide="shield-check" class="w-4 h-4"></i></span>
+        <span>الاشتراك</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Reusable Modal -->
+  <div id="modalOverlay" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-[#e6dfd3]">
+      <h3 id="modalTitle" class="text-lg font-bold text-gray-900 mb-2"></h3>
+      <p id="modalMessage" class="text-sm text-gray-600 mb-4"></p>
+      <div id="modalCustomBody" class="mb-4 hidden"></div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="modalCancelBtn" type="button" class="px-4 py-2 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl cursor-pointer">إلغاء</button>
+        <button id="modalConfirmBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-[#1d6a45] hover:bg-[#155234] rounded-xl cursor-pointer">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-20 md:bottom-5 left-4 z-50 flex flex-col gap-2 no-print"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
